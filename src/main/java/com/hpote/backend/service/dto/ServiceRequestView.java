@@ -24,17 +24,26 @@ public class ServiceRequestView {
     Double longitude;
     String status;
     String assignedProfessionalId;
+    String assignedProfessionalName;
     LocalDateTime createdAt;
     boolean sharedToCommunity;
     List<String> tags;
     boolean hasReview;
 
     public static ServiceRequestView from(ServiceRequest request, String assignedProfessionalId) {
-        return from(request, assignedProfessionalId, false);
+        return from(request, assignedProfessionalId, null, false);
     }
 
     public static ServiceRequestView from(
             ServiceRequest request, String assignedProfessionalId, boolean hasReview) {
+        return from(request, assignedProfessionalId, null, hasReview);
+    }
+
+    public static ServiceRequestView from(
+            ServiceRequest request,
+            String assignedProfessionalId,
+            String assignedProfessionalName,
+            boolean hasReview) {
         List<String> pictureUrls = new ArrayList<>();
         if (request.getPictureUrl() != null && !request.getPictureUrl().isBlank()) {
             pictureUrls.add(request.getPictureUrl());
@@ -58,10 +67,18 @@ public class ServiceRequestView {
                 .longitude(request.getLongitude())
                 .status(request.getStatus().getName())
                 .assignedProfessionalId(assignedProfessionalId)
+                .assignedProfessionalName(assignedProfessionalName)
                 .createdAt(request.getCreatedAt())
                 .sharedToCommunity(request.isSharedToCommunity())
                 .tags(request.getTags())
                 .hasReview(hasReview)
                 .build();
+    }
+
+    public static ServiceRequestView from(
+            ServiceRequest request,
+            String assignedProfessionalId,
+            String assignedProfessionalName) {
+        return from(request, assignedProfessionalId, assignedProfessionalName, false);
     }
 }

@@ -3,7 +3,9 @@ package com.hpote.backend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import java.util.HashSet;
 import java.util.List;
@@ -88,6 +90,8 @@ class ServiceMarketplaceServiceTest {
         when(userRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
         when(professionRepository.findById(profession.getId())).thenReturn(Optional.of(profession));
         when(statusRepository.findByName("OPEN")).thenReturn(Optional.of(open));
+        when(professionalRepository.findAvailableByProfessionId(profession.getId()))
+                .thenReturn(List.of());
         when(requestRepository.save(any(ServiceRequest.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -102,12 +106,69 @@ class ServiceMarketplaceServiceTest {
     }
 
     @Test
+    void notifiesOnlyAvailableProfessionalsWithinTheirServiceRadius() {
+        User customer = user("customer-id", "customer@example.com", "NORMAL");
+        Profession profession = profession("profession-id");
+        ServiceStatus open = ServiceStatus.builder().name("OPEN").build();
+        User nearbyProfessional = user(
+                "nearby-professional-id", "nearby@example.com", "PROFESSIONAL");
+        User distantProfessional = user(
+                "distant-professional-id", "distant@example.com", "PROFESSIONAL");
+        ProfessionalProfile nearby = ProfessionalProfile.builder()
+                .user(nearbyProfessional)
+                .latitude(-6.8)
+                .longitude(39.2)
+                .serviceRadiusKm(10.0)
+                .isAvailable(true)
+                .build();
+        ProfessionalProfile distant = ProfessionalProfile.builder()
+                .user(distantProfessional)
+                .latitude(0.0)
+                .longitude(0.0)
+                .serviceRadiusKm(10.0)
+                .isAvailable(true)
+                .build();
+        CreateServiceRequest input = new CreateServiceRequest();
+        input.setProfessionId(profession.getId());
+        input.setDescription("Fix a leaking tap");
+        input.setLatitude(-6.8);
+        input.setLongitude(39.2);
+
+        when(userRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+        when(professionRepository.findById(profession.getId())).thenReturn(Optional.of(profession));
+        when(statusRepository.findByName("OPEN")).thenReturn(Optional.of(open));
+        when(professionalRepository.findAvailableByProfessionId(profession.getId()))
+                .thenReturn(List.of(nearby, distant));
+        when(requestRepository.save(any(ServiceRequest.class)))
+                .thenAnswer(invocation -> {
+                    ServiceRequest saved = invocation.getArgument(0);
+                    saved.setId("request-id");
+                    return saved;
+                });
+
+        marketplaceService.createRequest(customer.getEmail(), input);
+
+        verify(notificationService).create(
+                eq(nearbyProfessional),
+                eq("NEW_REQUEST"),
+                eq("A new nearby request"),
+                any(String.class),
+                eq("request-id"));
+        verify(notificationService, org.mockito.Mockito.never()).create(
+                eq(distantProfessional),
+                eq("NEW_REQUEST"),
+                any(String.class),
+                any(String.class),
+                any(String.class));
+    }
+
+    @Test
     void adminCanCancelOpenRequestButCannotChangeAnAssignedJob() {
         ServiceRequest openRequest = request(profession("profession-id"),
                 user("customer-id", "customer@example.com", "NORMAL"));
         openRequest.setId("request-id");
         ServiceStatus cancelled = ServiceStatus.builder().name("CANCELLED").build();
-        when(requestRepository.findById("request-id")).thenReturn(Optional.of(openRequest));
+        when(requestRepository.findByIdForUpdate("request-id")).thenReturn(Optional.of(openRequest));
         when(statusRepository.findByName("CANCELLED")).thenReturn(Optional.of(cancelled));
 
         var result = marketplaceService.cancelRequestForAdmin("request-id");
@@ -143,7 +204,7 @@ class ServiceMarketplaceServiceTest {
 
         when(userRepository.findByEmail(professional.getEmail())).thenReturn(Optional.of(professional));
         when(professionalRepository.findByUserId(professional.getId())).thenReturn(Optional.of(profile));
-        when(requestRepository.findById("request-id")).thenReturn(Optional.of(request));
+        when(requestRepository.findByIdForUpdate("request-id")).thenReturn(Optional.of(request));
 
         CreateServiceResponse input = new CreateServiceResponse();
         input.setQuoteAmount(new java.math.BigDecimal("100.00"));
@@ -219,7 +280,9 @@ class ServiceMarketplaceServiceTest {
     @Test
     void includesRequestPhotosInProfessionalResponseViews() {
         User customer = user("customer-id", "customer@example.com", "NORMAL");
+        customer.setName("Jane Customer");
         User professional = user("professional-id", "pro@example.com", "PROFESSIONAL");
+        professional.setName("Ali Plumber");
         ServiceRequest request = request(profession("profession-id"), customer);
         request.setPictureUrl("/api/media/images/first");
         request.setAdditionalPictureUrls(List.of("/api/media/images/second"));
@@ -234,6 +297,36 @@ class ServiceMarketplaceServiceTest {
         assertEquals(
                 List.of("/api/media/images/first", "/api/media/images/second"),
                 view.getPictureUrls());
+        assertEquals("Ali Plumber", view.getProfessionalName());
+        assertEquals("Jane Customer", view.getRequesterName());
+        assertEquals("PLUMBER", view.getProfessionName());
+    }
+
+    @Test
+    void includesAssignedProfessionalNameInCustomerRequestViews() {
+        User customer = user("customer-id", "customer@example.com", "NORMAL");
+        User professional = user("professional-id", "pro@example.com", "PROFESSIONAL");
+        professional.setName("Amina Ali");
+        Profession profession = profession("profession-id");
+        ServiceRequest request = request(profession, customer);
+        request.setId("request-id");
+        ProfessionalProfile profile = ProfessionalProfile.builder()
+                .user(professional)
+                .profession(profession)
+                .build();
+        ServiceResponse accepted = response("response-id", request, profile);
+        accepted.setStatus("ACCEPTED");
+
+        when(userRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+        when(requestRepository.findByRequesterIdOrderByCreatedAtDesc(customer.getId()))
+                .thenReturn(List.of(request));
+        when(responseRepository.findByServiceRequestIdAndStatus("request-id", "ACCEPTED"))
+                .thenReturn(Optional.of(accepted));
+
+        var result = marketplaceService.getMyRequests(customer.getEmail());
+
+        assertEquals("professional-id", result.get(0).getAssignedProfessionalId());
+        assertEquals("Amina Ali", result.get(0).getAssignedProfessionalName());
     }
 
     @Test
@@ -257,7 +350,7 @@ class ServiceMarketplaceServiceTest {
                         .build());
 
         when(userRepository.findByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
-        when(requestRepository.findByIdAndRequesterId("request-id", customer.getId()))
+        when(requestRepository.findByIdAndRequesterIdForUpdate("request-id", customer.getId()))
                 .thenReturn(Optional.of(request));
         when(responseRepository.findByIdAndServiceRequestId("response-id", "request-id"))
                 .thenReturn(Optional.of(accepted));
@@ -270,8 +363,12 @@ class ServiceMarketplaceServiceTest {
 
         assertEquals("ACCEPTED", result.getStatus());
         assertEquals("professional-id", result.getAssignedProfessionalId());
+        assertEquals("Test user", result.getAssignedProfessionalName());
         assertEquals("ACCEPTED", accepted.getStatus());
         assertEquals("DECLINED", competing.getStatus());
+        assertThrows(ApiExceptionDto.class,
+                () -> marketplaceService.acceptResponse(
+                        customer.getEmail(), "request-id", "response-id"));
     }
 
     @Test

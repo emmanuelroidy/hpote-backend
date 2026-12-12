@@ -19,6 +19,8 @@ public class ServiceResponseView {
     List<String> pictureUrls;
     String professionalId;
     String professionalName;
+    String requesterName;
+    String professionName;
     BigDecimal quoteAmount;
     String currencyCode;
     String message;
@@ -37,6 +39,8 @@ public class ServiceResponseView {
                         response.getServiceRequest(), null).getPictureUrls())
                 .professionalId(profile.getUser().getId())
                 .professionalName(profile.getUser().getName())
+                .requesterName(response.getServiceRequest().getRequester().getName())
+                .professionName(response.getServiceRequest().getProfession().getName())
                 .quoteAmount(response.getQuoteAmount())
                 .currencyCode(response.getCurrencyCode())
                 .message(response.getMessage())

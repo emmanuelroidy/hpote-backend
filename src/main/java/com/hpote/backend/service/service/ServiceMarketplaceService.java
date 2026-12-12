@@ -85,7 +85,18 @@ public class ServiceMarketplaceService {
                 .status(getStatus("OPEN"))
                 .build();
 
-        return ServiceRequestView.from(requestRepository.save(request), null);
+        ServiceRequest savedRequest = requestRepository.save(request);
+        professionalRepository.findAvailableByProfessionId(profession.getId()).stream()
+                .filter(profile -> !profile.getUser().getId().equals(requester.getId()))
+                .filter(profile -> isWithinServiceRadius(savedRequest, profile))
+                .forEach(profile -> notificationService.create(
+                        profile.getUser(),
+                        "NEW_REQUEST",
+                        "A new nearby request",
+                        "A customer needs help with " + profession.getName()
+                                + ". Review the request and send a quote if it suits you.",
+                        savedRequest.getId()));
+        return ServiceRequestView.from(savedRequest, null);
     }
 
     @Transactional(readOnly = true)
@@ -93,24 +104,38 @@ public class ServiceMarketplaceService {
         User requester = findUser(username);
         return requestRepository.findByRequesterIdOrderByCreatedAtDesc(requester.getId())
                 .stream()
-                .map(request -> ServiceRequestView.from(
-                        request,
-                        acceptedProfessionalId(request.getId()),
-                        reviewRepository.existsByServiceRequestId(request.getId())))
+                .map(request -> {
+                    ServiceResponse accepted = responseRepository
+                            .findByServiceRequestIdAndStatus(request.getId(), "ACCEPTED")
+                            .orElse(null);
+                    return ServiceRequestView.from(
+                            request,
+                            accepted == null ? null : accepted.getProfessionalProfile().getUser().getId(),
+                            accepted == null ? null : accepted.getProfessionalProfile().getUser().getName(),
+                            reviewRepository.existsByServiceRequestId(request.getId()));
+                })
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<ServiceRequestView> getAllRequestsForAdmin() {
         return requestRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(request -> ServiceRequestView.from(
-                        request, acceptedProfessionalId(request.getId())))
+                .map(request -> {
+                    ServiceResponse accepted = responseRepository
+                            .findByServiceRequestIdAndStatus(request.getId(), "ACCEPTED")
+                            .orElse(null);
+                    return ServiceRequestView.from(
+                            request,
+                            accepted == null ? null : accepted.getProfessionalProfile().getUser().getId(),
+                            accepted == null ? null : accepted.getProfessionalProfile().getUser().getName());
+                })
                 .toList();
     }
 
     @Transactional
     public ServiceRequestView cancelRequestForAdmin(String requestId) {
-        ServiceRequest request = findRequest(requestId);
+        ServiceRequest request = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         if (!"OPEN".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("Only an open request can be cancelled by an administrator");
         }
@@ -230,7 +255,8 @@ public class ServiceMarketplaceService {
             throw new ApiExceptionDto("Your professional profile is not available");
         }
 
-        ServiceRequest request = findRequest(requestId);
+        ServiceRequest request = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         if (!"OPEN".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("This request is no longer accepting responses");
         }
@@ -279,7 +305,8 @@ public class ServiceMarketplaceService {
     public ServiceRequestView acceptResponse(
             String username, String requestId, String responseId) {
         User requester = findUser(username);
-        ServiceRequest request = requestRepository.findByIdAndRequesterId(requestId, requester.getId())
+        ServiceRequest request = requestRepository.findByIdAndRequesterIdForUpdate(
+                        requestId, requester.getId())
                 .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         if (!"OPEN".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("This request cannot accept another response");
@@ -298,12 +325,17 @@ public class ServiceMarketplaceService {
         notificationService.create(accepted.getProfessionalProfile().getUser(), "QUOTE_ACCEPTED",
                 "Your quote was accepted", requester.getName() + " selected you for "
                         + request.getProfession().getName(), request.getId());
-        return ServiceRequestView.from(request, accepted.getProfessionalProfile().getUser().getId());
+        return ServiceRequestView.from(
+                request,
+                accepted.getProfessionalProfile().getUser().getId(),
+                accepted.getProfessionalProfile().getUser().getName(),
+                false);
     }
 
     @Transactional
     public ServiceRequestView startRequest(String username, String requestId) {
-        ServiceRequest request = findRequest(requestId);
+        ServiceRequest request = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         ServiceResponse accepted = getAssignedResponse(requestId, username);
         if (!"ACCEPTED".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("Only an accepted request can be started");
@@ -312,12 +344,17 @@ public class ServiceMarketplaceService {
         notificationService.create(request.getRequester(), "JOB_STARTED", "Work has started",
                 accepted.getProfessionalProfile().getUser().getName() + " started your "
                         + request.getProfession().getName() + " job", request.getId());
-        return ServiceRequestView.from(request, accepted.getProfessionalProfile().getUser().getId());
+        return ServiceRequestView.from(
+                request,
+                accepted.getProfessionalProfile().getUser().getId(),
+                accepted.getProfessionalProfile().getUser().getName(),
+                false);
     }
 
     @Transactional
     public ServiceRequestView completeRequest(String username, String requestId) {
-        ServiceRequest request = findRequest(requestId);
+        ServiceRequest request = requestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         ServiceResponse accepted = getAssignedResponse(requestId, username);
         if (!"IN_PROGRESS".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("Only an in-progress request can be completed");
@@ -326,13 +363,18 @@ public class ServiceMarketplaceService {
         notificationService.create(request.getRequester(), "JOB_COMPLETED", "Work marked complete",
                 accepted.getProfessionalProfile().getUser().getName() + " completed your "
                         + request.getProfession().getName() + " job", request.getId());
-        return ServiceRequestView.from(request, accepted.getProfessionalProfile().getUser().getId());
+        return ServiceRequestView.from(
+                request,
+                accepted.getProfessionalProfile().getUser().getId(),
+                accepted.getProfessionalProfile().getUser().getName(),
+                false);
     }
 
     @Transactional
     public ServiceRequestView cancelRequest(String username, String requestId) {
         User requester = findUser(username);
-        ServiceRequest request = requestRepository.findByIdAndRequesterId(requestId, requester.getId())
+        ServiceRequest request = requestRepository.findByIdAndRequesterIdForUpdate(
+                        requestId, requester.getId())
                 .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
         if (!"OPEN".equals(request.getStatus().getName())) {
             throw new ApiExceptionDto("Only an open request can be cancelled");
@@ -374,12 +416,6 @@ public class ServiceMarketplaceService {
             throw new ApiExceptionDto("Only the assigned professional can update this request");
         }
         return accepted;
-    }
-
-    private String acceptedProfessionalId(String requestId) {
-        return responseRepository.findByServiceRequestIdAndStatus(requestId, "ACCEPTED")
-                .map(response -> response.getProfessionalProfile().getUser().getId())
-                .orElse(null);
     }
 
     private boolean isWithinServiceRadius(ServiceRequest request, ProfessionalProfile profile) {

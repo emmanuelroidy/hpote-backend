@@ -155,8 +155,14 @@ open conversation periodically; this is in-app messaging, not push delivery.
 ## Notifications API
 
 All routes below require a JWT. Notifications are private to the authenticated
-recipient and are generated for new quotes, quote acceptance, job start and
-completion, and new service messages.
+recipient and are generated for matching new nearby requests, new quotes, quote
+acceptance, job start and completion, and new service messages. When a customer
+creates a request, available professionals registered for that profession and
+inside their configured service radius receive an in-app notification. The
+request also appears in their available-requests feed; this is database-backed
+in-app delivery, not operating-system push or guaranteed instant delivery.
+Clients poll for updates while active. Push delivery can be added later without
+changing the request/quote workflow.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
