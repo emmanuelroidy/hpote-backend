@@ -2,6 +2,7 @@ package com.hpote.backend.user.dto;
 import lombok.Data;
 import lombok.Builder;
 import java.util.UUID;
+import java.util.Set;
 
 
 
@@ -12,5 +13,5 @@ public class LoginResponse {
     private UUID userId;
     private String name;
     private String role;
+    private Set<String> roles;
 }
-

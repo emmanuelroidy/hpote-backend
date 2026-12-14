@@ -2,6 +2,7 @@ package com.hpote.backend.user.controller;
 
 import com.hpote.backend.common.ApiResponseDto;
 import com.hpote.backend.user.dto.ForgotPasswordRequest;
+import com.hpote.backend.user.dto.ChangePasswordRequest;
 import com.hpote.backend.user.dto.LoginRequest;
 import com.hpote.backend.user.dto.LoginResponse;
 import com.hpote.backend.user.dto.ResetPasswordRequest;
@@ -101,6 +102,15 @@ public class UserController {
 
         return ResponseEntity.ok(
                 new ApiResponseDto<>(true, 200, "Password reset successful", null));
+    }
+
+    @PutMapping("/change-password")
+    public ResponseEntity<ApiResponseDto<Object>> changePassword(
+            @Validated @RequestBody ChangePasswordRequest request,
+            Authentication authentication) {
+        userService.changePassword(authentication.getName(), request);
+        return ResponseEntity.ok(
+                new ApiResponseDto<>(true, 200, "Password changed successfully", null));
     }
 
 }

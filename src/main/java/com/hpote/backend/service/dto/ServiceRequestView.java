@@ -17,6 +17,7 @@ public class ServiceRequestView {
     String requesterName;
     String professionId;
     String professionName;
+    String title;
     String description;
     String pictureUrl;
     List<String> pictureUrls;
@@ -60,6 +61,7 @@ public class ServiceRequestView {
                 .requesterName(request.getRequester().getName())
                 .professionId(request.getProfession().getId())
                 .professionName(request.getProfession().getName())
+                .title(request.getTitle())
                 .description(request.getDescription())
                 .pictureUrl(request.getPictureUrl())
                 .pictureUrls(pictureUrls)

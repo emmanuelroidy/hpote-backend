@@ -3,6 +3,7 @@ package com.hpote.backend.user.service;
 import com.hpote.backend.common.JwtUtil;
 import com.hpote.backend.professional.models.Profession;
 import com.hpote.backend.user.dto.UserRegisterRequest;
+import com.hpote.backend.user.dto.ChangePasswordRequest;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
@@ -46,6 +47,7 @@ public class UserService {
     private final JavaMailSender mailSender;
 
     // ================= REGISTER =================
+    @Transactional
     public User registerUser(UserRegisterRequest request) {
 
         if (userRepository.findByPhone(request.getPhone()).isPresent()) {
@@ -61,7 +63,8 @@ public class UserService {
         UserRole role = userRoleRepository
                 .findByName(request.getRole().toUpperCase())
                 .orElseThrow(() -> new ApiExceptionDto("Role not found: " + request.getRole()));
-        if (!"NORMAL".equals(role.getName()) && !"PROFESSIONAL".equals(role.getName())) {
+        if (!Set.of("NORMAL", "PROFESSIONAL", "BUSINESS_OWNER", "TRANSPORT_PROVIDER")
+                .contains(role.getName().toUpperCase())) {
             throw new ApiExceptionDto("This role cannot be assigned through public registration");
         }
 
@@ -102,12 +105,26 @@ public class UserService {
     }
 
     @Transactional
+    public User assignWorkspaceRole(User user, String roleName) {
+        UserRole role = userRoleRepository.findByName(roleName)
+                .orElseThrow(() -> new ApiExceptionDto("Role not found: " + roleName));
+        if ("ADMIN".equalsIgnoreCase(role.getName())) {
+            throw new ApiExceptionDto("Administrator access cannot be granted through a workspace");
+        }
+        if (user.hasRole("ADMIN")) {
+            throw new ApiExceptionDto("Administrator accounts cannot register as commerce providers");
+        }
+        user.addRole(role);
+        return userRepository.save(user);
+    }
+
+    @Transactional
     public UpdateProfileResponse updateProfile(String currentUsername, UpdateProfileRequest request) {
         User user = userRepository.findByEmail(currentUsername)
                 .or(() -> userRepository.findByPhone(currentUsername))
                 .orElseThrow(() -> new ApiExceptionDto("Account not found"));
 
-        if ("PROFESSIONAL".equals(user.getRole().getName())) {
+        if (user.hasRole("PROFESSIONAL")) {
             List<UUID> requestedIds = request.professionIds();
             if (requestedIds == null || requestedIds.isEmpty()) {
                 throw new ApiExceptionDto("A professional must keep at least one profession");
@@ -156,6 +173,7 @@ public class UserService {
                 .userId(UUID.fromString(user.getId()))
                 .name(user.getName())
                 .role(user.getRole().getName())
+                .roles(user.getRoleNames())
                 .build();
     }
 
@@ -214,6 +232,23 @@ public class UserService {
         user.setResetOtp(null);
         user.setOtpExpiryTime(null);
 
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void changePassword(String username, ChangePasswordRequest request) {
+        User user = userRepository.findByEmail(username)
+                .or(() -> userRepository.findByPhone(username))
+                .orElseThrow(() -> new ApiExceptionDto("Account not found"));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new ApiExceptionDto("Current password is incorrect");
+        }
+        if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
+            throw new ApiExceptionDto("New password must be different from the current password");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
     }
 

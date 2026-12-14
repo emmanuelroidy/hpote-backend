@@ -22,7 +22,8 @@ public class JwtUtil {
 
         return Jwts.builder()
                 .setSubject(user.getEmail() != null ? user.getEmail() : user.getPhone())
-                .claim("role", user.getRole().getName())
+                .claim("role", user.getRole() == null ? null : user.getRole().getName())
+                .claim("roles", user.getRoleNames())
                 .claim("userId", user.getId())
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION))

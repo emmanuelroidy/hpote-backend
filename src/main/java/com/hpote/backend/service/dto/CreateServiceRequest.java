@@ -19,6 +19,9 @@ public class CreateServiceRequest {
     @Size(max = 1000)
     private String description;
 
+    @Size(max = 200)
+    private String title;
+
     @Size(max = 2048)
     private String pictureUrl;
 

@@ -70,6 +70,11 @@ public class SecurityConfig {
                     "/api/users/reset-password",
                     "/api/public/**"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/marketplace/search").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/marketplace/nearby").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/businesses/*/public-profile").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/professions").permitAll()
                 .requestMatchers("/api/users/all").hasRole("ADMIN")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

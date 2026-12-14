@@ -9,6 +9,8 @@ import com.hpote.backend.professional.models.Profession;
 import com.hpote.backend.user.model.UserRole;
 import com.hpote.backend.user.repository.UserRoleRepository;
 import com.hpote.backend.professional.repository.ProfessionRepository;
+import com.hpote.backend.commerce.model.Category;
+import com.hpote.backend.commerce.repository.CategoryRepository;
 import com.hpote.backend.service.models.ServiceStatus;
 import com.hpote.backend.service.repository.ServiceStatusRepository;
 
@@ -19,10 +21,11 @@ public class DataInitializer {
     private final UserRoleRepository userRoleRepository;
     private final ProfessionRepository professionRepository;
     private final ServiceStatusRepository serviceStatusRepository;
+    private final CategoryRepository categoryRepository;
 
     @PostConstruct
     public void initUserRoles() {
-        String[] roles = {"NORMAL", "PROFESSIONAL", "ADMIN"};
+        String[] roles = {"NORMAL", "PROFESSIONAL", "BUSINESS_OWNER", "TRANSPORT_PROVIDER", "ADMIN"};
 
         for (String roleName : roles) {
             userRoleRepository.findByName(roleName)
@@ -66,5 +69,23 @@ public class DataInitializer {
         List<Profession> legacyProfessions = professionRepository.findByIsActiveIsNull();
         legacyProfessions.forEach(profession -> profession.setIsActive(true));
         professionRepository.saveAll(legacyProfessions);
+    }
+
+    @PostConstruct
+    public void initCommerceCategories() {
+        String[] categories = {
+            "Building Materials",
+            "Electronics",
+            "Food and Groceries",
+            "Home and Kitchen",
+            "Fashion",
+            "Automotive",
+            "Agriculture"
+        };
+        for (String name : categories) {
+            if (categoryRepository.findByNameIgnoreCase(name).isEmpty()) {
+                categoryRepository.save(Category.builder().name(name).isActive(true).build());
+            }
+        }
     }
 }

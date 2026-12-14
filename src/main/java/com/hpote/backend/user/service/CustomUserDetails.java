@@ -27,7 +27,9 @@ import com.hpote.backend.common.ApiExceptionDto;
             return org.springframework.security.core.userdetails.User
                     .withUsername(username)
                     .password(user.getPassword())
-                    .authorities("ROLE_" + user.getRole().getName())
+                    .authorities(user.getRoleNames().stream()
+                            .map(role -> "ROLE_" + role)
+                            .toArray(String[]::new))
                     .disabled(!user.isEnabled())
                     .build();
         }

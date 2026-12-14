@@ -7,14 +7,15 @@ selects a quote → work starts → work completes.
 ## Requirements
 
 - Java 17
-- PostgreSQL
+- MySQL or MariaDB for local development
+- PostgreSQL for the Render profile
 - Maven (or the included `./mvnw`)
 
 Configure these environment variables before starting the application:
 
 | Variable | Purpose |
 | --- | --- |
-| `DB_URL` | JDBC connection URL, for example `jdbc:postgresql://localhost:5432/hpote` |
+| `DB_URL` | JDBC URL; local default is `jdbc:mysql://127.0.0.1:3306/hpote_db` |
 | `DB_USERNAME` | Database username |
 | `DB_PASSWORD` | Database password |
 | `JWT_SECRET` | Random signing secret of at least 32 UTF-8 bytes |
@@ -32,8 +33,9 @@ Configure these environment variables before starting the application:
 
 Start locally with `./mvnw spring-boot:run` and run tests with `./mvnw test`.
 The application initializes the default roles, professions, and service states
-on startup. Hibernate updates the schema automatically for local development.
-The Render profile runs versioned Flyway migrations from
+on startup. Hibernate updates the MySQL/MariaDB schema automatically for local
+development; local Flyway migrations are disabled because the checked-in
+migrations target PostgreSQL. The Render profile runs versioned Flyway migrations from
 `src/main/resources/db/migration` before the application starts. Existing
 non-empty databases are baselined at version 0 so new migrations can run
 without dropping existing data.
@@ -120,6 +122,15 @@ service location and availability using
   "isAvailable": true
 }
 ```
+
+Accounts retain their registration role while additional commerce workspaces
+are activated through their setup flows: create a business to add business-owner
+access, register a transport profile to add transport-provider access, and
+register a professional profile to add service-provider access. The login and
+profile responses expose both the legacy primary `role` and the full `roles`
+set. Business invitations use the employee's registered email; staff and
+viewers must be assigned one or more branches, and the invitee accepts from the
+app's Invitations workspace before gaining access.
 
 The profile's coordinates and radius are used for nearby matching; professionals
 can receive requests for any profession attached to their account.

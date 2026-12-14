@@ -170,7 +170,7 @@ public class AdminService {
     @Transactional
     public UserView setProfessions(String rawId, List<UUID> ids) {
         User user = findUser(rawId);
-        if (!"PROFESSIONAL".equals(user.getRole().getName())) {
+        if (!user.hasRole("PROFESSIONAL")) {
             throw new ApiExceptionDto("Only professional users can be assigned professions");
         }
         user.setProfessions(resolveActiveProfessions(ids));

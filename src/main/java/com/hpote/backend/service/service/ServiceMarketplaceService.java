@@ -73,6 +73,8 @@ public class ServiceMarketplaceService {
         ServiceRequest request = ServiceRequest.builder()
                 .requester(requester)
                 .profession(profession)
+                .title(input.getTitle() == null || input.getTitle().isBlank()
+                        ? input.getDescription().trim() : input.getTitle().trim())
                 .description(input.getDescription().trim())
                 .pictureUrl(pictureUrls.isEmpty() ? null : pictureUrls.get(0))
                 .additionalPictureUrls(pictureUrls.size() < 2
@@ -391,7 +393,7 @@ public class ServiceMarketplaceService {
 
     private ProfessionalProfile getProfessionalProfile(String username) {
         User user = findUser(username);
-        if (!"PROFESSIONAL".equalsIgnoreCase(user.getRole().getName())) {
+        if (!user.hasRole("PROFESSIONAL")) {
             throw new ApiExceptionDto("A professional account is required");
         }
         return professionalRepository.findByUserId(user.getId())

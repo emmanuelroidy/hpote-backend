@@ -17,6 +17,7 @@ public class UserView {
     String phone;
     String email;
     String role;
+    Set<String> roles;
     String profilePhoto;
     Double rating;
     Set<String> professionIds;
@@ -31,6 +32,7 @@ public class UserView {
                 .phone(user.getPhone())
                 .email(user.getEmail())
                 .role(user.getRole().getName())
+                .roles(user.getRoleNames())
                 .profilePhoto(user.getProfilePhoto())
                 .rating(user.getRating())
                 .enabled(user.isEnabled())

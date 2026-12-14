@@ -64,11 +64,44 @@ public class ServiceReviewService {
         return ServiceReviewView.from(review);
     }
 
+    @Transactional
+    public ServiceReviewView createForBooking(
+            String username, String requestId, String professionalId, CreateServiceReviewRequest input) {
+        User reviewer = findUser(username);
+        ServiceRequest request = requestRepository.findByIdAndRequesterId(requestId, reviewer.getId())
+                .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
+        if (!"COMPLETED".equals(request.getStatus().getName())) {
+            throw new ApiExceptionDto("Only completed services can be reviewed");
+        }
+        if (reviewRepository.findByServiceRequestId(requestId).isPresent()) {
+            throw new ApiExceptionDto("This service has already been reviewed");
+        }
+        User professional = userRepository.findById(professionalId)
+                .filter(User::isEnabled)
+                .filter(user -> user.hasRole("PROFESSIONAL"))
+                .orElseThrow(() -> new ApiExceptionDto("Professional not found"));
+        ServiceReview review = reviewRepository.save(ServiceReview.builder()
+                .serviceRequest(request)
+                .reviewer(reviewer)
+                .professional(professional)
+                .rating(input.getRating())
+                .comment(input.getComment() == null || input.getComment().isBlank()
+                        ? null : input.getComment().trim())
+                .build());
+        List<Object[]> summary = reviewRepository.summarizeByProfessionalIds(List.of(professional.getId()));
+        if (!summary.isEmpty()) {
+            professional.setRating(((Number) summary.get(0)[1]).doubleValue());
+        }
+        notificationService.create(professional, "NEW_REVIEW", "You received a review",
+                reviewer.getName() + " rated your " + request.getProfession().getName() + " service",
+                request.getId());
+        return ServiceReviewView.from(review);
+    }
+
     @Transactional(readOnly = true)
     public List<ServiceReviewView> getProfessionalReviews(String professionalId) {
         User professional = userRepository.findById(professionalId)
-                .filter(user -> user.getRole() != null
-                        && "PROFESSIONAL".equalsIgnoreCase(user.getRole().getName()))
+                .filter(user -> user.hasRole("PROFESSIONAL"))
                 .orElseThrow(() -> new ApiExceptionDto("Professional not found"));
         return reviewRepository.findTop20ByProfessionalIdOrderByCreatedAtDesc(professional.getId())
                 .stream()

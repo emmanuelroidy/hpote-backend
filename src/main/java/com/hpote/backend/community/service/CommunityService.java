@@ -128,7 +128,7 @@ public class CommunityService {
         User professional = userRepository.findById(input.getProfessionalId())
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new ApiExceptionDto("Professional not found"));
-        if (!"PROFESSIONAL".equalsIgnoreCase(professional.getRole().getName())) {
+        if (!professional.hasRole("PROFESSIONAL")) {
             throw new ApiExceptionDto("You can only recommend a registered professional");
         }
         if (professional.getId().equals(post.getRequester().getId())) {
@@ -188,7 +188,7 @@ public class CommunityService {
                     .findFirst()
                     .orElse(null);
             if (!professional.isEnabled()
-                    || !"PROFESSIONAL".equalsIgnoreCase(professional.getRole().getName())
+                    || !professional.hasRole("PROFESSIONAL")
                     || !Boolean.TRUE.equals(profile.getIsAvailable())
                     || profile.getLatitude() == null
                     || profile.getLongitude() == null

@@ -12,6 +12,7 @@ import com.hpote.backend.professional.models.ProfessionalProfile;
  * Repository for ProfessionalProfile entity
  */
 public interface ProfessionalRepository extends JpaRepository<ProfessionalProfile, String> {
+    java.util.List<ProfessionalProfile> findByIsVerifiedFalse();
 
     /**
      * Find professional profile by user ID

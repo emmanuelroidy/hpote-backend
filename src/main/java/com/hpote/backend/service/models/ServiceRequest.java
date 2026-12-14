@@ -30,6 +30,9 @@ public class ServiceRequest extends BaseEntity {
     @Column(length = 1000)
     private String description;
 
+    @Column(length = 200)
+    private String title;
+
     @Column(length = 2048)
     private String pictureUrl;
 
