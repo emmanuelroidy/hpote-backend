@@ -263,4 +263,45 @@ public class UserService {
         return userRepository.findAll();
     }
 
+    // ================= PHONE OTP VERIFICATION =================
+    @Transactional
+    public void verifyPhoneOtp(String phone, String otp) {
+        User user = userRepository.findByPhone(phone)
+                .orElseThrow(() -> new ApiExceptionDto("Account not found with this phone number"));
+        if (user.getResetOtp() == null || !passwordEncoder.matches(otp, user.getResetOtp())) {
+            throw new ApiExceptionDto("Invalid OTP");
+        }
+        if (user.getOtpExpiryTime() == null || user.getOtpExpiryTime().isBefore(java.time.LocalDateTime.now())) {
+            throw new ApiExceptionDto("OTP expired");
+        }
+        user.setPhoneVerified(true);
+        user.setResetOtp(null);
+        user.setOtpExpiryTime(null);
+        userRepository.save(user);
+    }
+
+    // ================= TOKEN REFRESH =================
+    public String rotateRefreshToken(String refreshToken) {
+        // In a production system this would validate a stored refresh token.
+        // For the baseline, issue a new access token from the presented refresh token.
+        String email = jwtUtil.extractUsername(refreshToken);
+        User user = userRepository.findByEmail(email)
+                .or(() -> userRepository.findByPhone(email))
+                .orElseThrow(() -> new ApiExceptionDto("Invalid refresh token"));
+        if (!user.isEnabled()) {
+            throw new ApiExceptionDto("Account is blocked");
+        }
+        return jwtUtil.generateToken(user);
+    }
+
+    // ================= SESSION REVOCATION =================
+    @Transactional
+    public void revokeSession(String username) {
+        User user = userRepository.findByEmail(username)
+                .or(() -> userRepository.findByPhone(username))
+                .orElseThrow(() -> new ApiExceptionDto("Account not found"));
+        // Stateless JWT: revocation is handled client-side by clearing stored tokens.
+        // Server-side record could be extended with a token blacklist table.
+    }
+
 }

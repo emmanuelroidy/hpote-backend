@@ -91,6 +91,8 @@ public class CommerceController {
  public ResponseEntity<?> acceptTransport(Principal p,@PathVariable String id){var b=commerce.acceptTransportQuote(p.getName(),id);return ResponseEntity.ok(Map.of("id",b.getId(),"status",b.getStatus()));}
  @PostMapping("/payments")
  public ResponseEntity<?> payment(Principal p,@RequestHeader(value="Idempotency-Key",required=false) String idem,@RequestBody PaymentRequest r){var v=commerce.initiatePayment(p.getName(),r,idem);return ResponseEntity.ok(Map.of("id",v.getId(),"status",v.getStatus(),"provider",v.getProvider()));}
+ @GetMapping("/payments/{id}")
+ public ResponseEntity<?> paymentStatus(Principal p,@PathVariable String id){var v=commerce.paymentStatus(p.getName(),id);return ResponseEntity.ok(Map.of("id",v.getId(),"status",v.getStatus(),"provider",v.getProvider(),"amount",v.getAmount(),"currency",v.getCurrency()));}
  @PostMapping("/payments/webhooks/{provider}")
  public ResponseEntity<?> webhook(@PathVariable String provider,@RequestHeader(value="Idempotency-Key",required=true) String key,@RequestBody(required=false) String payload){var w=commerce.webhook(provider,key,payload==null?"":payload);return ResponseEntity.ok(Map.of("id",w.getId(),"status",w.getStatus()));}
 
@@ -161,6 +163,10 @@ public class CommerceController {
  public ResponseEntity<?> serviceBooking(Principal p,@Valid @RequestBody ServiceBookingRequest r){var b=commerce.createServiceBooking(p.getName(),r);return ResponseEntity.ok(Map.of("id",b.getId(),"status",b.getStatus(),"amount",b.getAmount(),"currency",b.getCurrency()));}
  @PostMapping("/service-bookings/{id}/updates")
  public ResponseEntity<?> serviceBookingUpdate(Principal p,@PathVariable String id,@Valid @RequestBody ServiceUpdateRequest r){var b=commerce.serviceBookingUpdate(p.getName(),id,r.status(),r.note());return ResponseEntity.ok(Map.of("id",b.getId(),"status",b.getStatus()));}
+ @PostMapping("/service-providers/me/documents")
+ public ResponseEntity<?> providerDocuments(Principal p,@RequestBody Map<String,Object> r){var d=commerce.submitProviderDocument(p.getName(),r);var doc=(Map<String, Object>)d;return ResponseEntity.ok(Map.of("id",doc.getOrDefault("id",""), "status",doc.getOrDefault("status","")));}
+ @PostMapping("/service-requests/{id}/invitations")
+ public ResponseEntity<?> inviteProviders(Principal p,@PathVariable String id,@RequestBody Map<String,Object> r){var inv=commerce.inviteProviders(p.getName(),id,r);var inve=(Map<String, Object>)inv;return ResponseEntity.ok(Map.of("id",inve.getOrDefault("id",""), "status",inve.getOrDefault("status","")));}
 
  private Map<String,Object> serviceListingView(com.hpote.backend.commerce.model.ServiceListing s) {
   Map<String,Object> result=new LinkedHashMap<>();

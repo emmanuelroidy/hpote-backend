@@ -68,6 +68,7 @@ public class SecurityConfig {
                     "/api/users/register",
                     "/api/users/forgot-password",
                     "/api/users/reset-password",
+                    "/api/auth/**",
                     "/api/public/**"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()

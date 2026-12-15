@@ -57,6 +57,10 @@ public class User extends BaseEntity {
     private String resetOtp;
     private LocalDateTime otpExpiryTime;
 
+    @Builder.Default
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean phoneVerified = false;
+
     @ManyToMany
     @JoinTable(
         name = "user_professions",

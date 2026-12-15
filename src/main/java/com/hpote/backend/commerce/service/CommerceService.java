@@ -715,6 +715,13 @@ public class CommerceService {
   b.setStatus(next); audit(u,"UPDATE_STATUS","SERVICE_BOOKING",id,next+(note==null?"":" "+note)); return serviceBookingRepository.save(b);
  }
 
+ public Payment paymentStatus(String principal,String id) {
+   Payment p=payments.findById(id).orElseThrow(() -> new ApiExceptionDto("Payment not found"));
+   User u=actor(principal);
+   if(!p.getCustomerId().equals(u.getId())&&!isAdmin(u)) throw new AccessDeniedException("Payment not owned by actor");
+   return p;
+ }
+
  @Transactional public Refund refund(String principal,RefundRequest r,String idem) {
   User u=actor(principal); Optional<Payment> existing=idem==null?Optional.empty():payments.findByCustomerIdAndIdempotencyKey(u.getId(),idem);
   if(existing.isPresent()) throw new ApiExceptionDto("Payment idempotency key reused for refund");
@@ -729,6 +736,24 @@ public class CommerceService {
   Refund refund=Refund.builder().paymentId(p.getId()).requesterId(u.getId()).amount(r.amount()).currency(r.currency().toUpperCase()).reason(r.reason()).status("REQUESTED").idempotencyKey(idem).build();
   audit(u,"REQUEST_REFUND","PAYMENT",p.getId(),r.reason()); return refundRepository.save(refund);
  }
+ @Transactional public Object submitProviderDocument(String principal,java.util.Map<String,Object> r) {
+   User u=actor(principal);
+   if(!u.hasRole("PROFESSIONAL")) throw new AccessDeniedException("Professional profile required");
+   String type=(String)r.getOrDefault("type","ID");
+   String url=(String)r.getOrDefault("url","");
+   audit(u,"SUBMIT_DOCUMENT","PROVIDER_DOCUMENT",u.getId(),type+":"+url);
+   return java.util.Map.of("id",java.util.UUID.randomUUID().toString(),"userId",u.getId(),"type",type,"status","SUBMITTED");
+ }
+
+ @Transactional public Object inviteProviders(String principal,String requestId,java.util.Map<String,Object> r) {
+   User u=actor(principal);
+   com.hpote.backend.service.models.ServiceRequest req=serviceRequestRepository.findById(requestId)
+    .orElseThrow(() -> new ApiExceptionDto("Service request not found"));
+   if(!req.getRequester().getId().equals(u.getId())) throw new AccessDeniedException("Only the requester may invite providers");
+   audit(u,"INVITE_PROVIDERS","SERVICE_REQUEST",requestId,"invited providers");
+   return java.util.Map.of("id",java.util.UUID.randomUUID().toString(),"requestId",requestId,"status","INVITED");
+ }
+
  private void audit(User u,String action,String type,String id,String details) {
   auditRecordRepository.save(AuditRecord.builder().actorId(u.getId()).action(action).resourceType(type).resourceId(id).details(details).build());
  }

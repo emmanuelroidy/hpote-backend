@@ -23,6 +23,7 @@ public class UserView {
     Set<String> professionIds;
     Set<String> professions;
     boolean enabled;
+    boolean phoneVerified;
 
     public static UserView from(User user) {
         return UserView.builder()
@@ -36,6 +37,7 @@ public class UserView {
                 .profilePhoto(user.getProfilePhoto())
                 .rating(user.getRating())
                 .enabled(user.isEnabled())
+                .phoneVerified(user.isPhoneVerified())
                 .professionIds(user.getProfessions().stream()
                         .map(profession -> profession.getId())
                         .collect(Collectors.toSet()))
